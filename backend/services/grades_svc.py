@@ -19,6 +19,43 @@ def get_item(item_id: int) -> dict[str, Any] | None:
     return dict(r) if r else None
 
 
+def assessment_sign_map() -> list[dict[str, Any]]:
+    """强度评定 → 龄期 → 报告签发齐套状态（“同评定双签发”的评定键视图）。"""
+    from services import signing
+
+    out: list[dict[str, Any]] = []
+    with connect() as conn:
+        grades = conn.execute("SELECT * FROM strength_grade ORDER BY id DESC LIMIT 200").fetchall()
+        for g in grades:
+            gn = g["grade_no"]
+            ages = conn.execute("SELECT age_no, days, status FROM age_ledger WHERE grade_no=?", (gn,)).fetchall()
+            reports = conn.execute(
+                "SELECT r.report_no, r.status FROM report_issue r"
+                " JOIN age_ledger a ON a.age_no = r.age_no WHERE a.grade_no=?",
+                (gn,),
+            ).fetchall()
+            comps = [signing.completeness_for_report(conn, r["report_no"]) for r in reports]
+            formal = [c for c in comps if c.get("is_formal")]
+            if formal and all(c["complete"] for c in formal):
+                lamp, deliverable = signing.LAMP_GREEN, True
+            elif formal:
+                lamp, deliverable = signing.LAMP_RED, False
+            else:
+                lamp, deliverable = signing.LAMP_OFF, False
+            out.append({
+                "grade_no": gn,
+                "break_no": g["break_no"],
+                "mpa": g["mpa"],
+                "grade_status": g["status"],
+                "ages": [dict(a) for a in ages],
+                "report_nos": [r["report_no"] for r in reports],
+                "lamp": lamp,
+                "deliverable": deliverable,
+                "reasons": sorted({x for c in formal for x in c["reasons"]}),
+            })
+    return out
+
+
 def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data = dict(payload or {})
     data.setdefault("status", '未评')

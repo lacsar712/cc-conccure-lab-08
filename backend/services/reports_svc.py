@@ -5,18 +5,108 @@ from __future__ import annotations
 from typing import Any
 
 from db import audit, connect, now_iso
+from services import signing
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute("SELECT * FROM report_issue ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    return [dict(r) for r in rows]
+    items = [dict(r) for r in rows]
+    # 列表灯同源齐套判定：缺码包/缺摘要的已签发记录必须标红，不得呈现可外发绿
+    cmap = signing.completeness_map()
+    for it in items:
+        comp = cmap.get(it.get("report_no"))
+        if comp:
+            it.update({
+                "lamp": comp["lamp"],
+                "deliverable": comp["deliverable"],
+                "complete": comp["complete"],
+                "seal_ready": comp["seal_ready"],
+                "pack_ready": comp["pack_ready"],
+                "summary_ready": comp["summary_ready"],
+                "verify_code": comp["pack"]["qr_code"] if comp.get("pack") else None,
+                "reject_reasons": comp["reasons"],
+            })
+        else:
+            it.update({"lamp": signing.LAMP_OFF, "deliverable": False, "complete": False,
+                       "seal_ready": False, "pack_ready": False, "summary_ready": False,
+                       "reject_reasons": ["无齐套判定"]})
+    return items
 
 
 def get_item(item_id: int) -> dict[str, Any] | None:
     with connect() as conn:
         r = conn.execute("SELECT * FROM report_issue WHERE id=?", (item_id,)).fetchone()
     return dict(r) if r else None
+
+
+# ---------------------------------------------------------------- 签发齐套 API（conccure-08）
+
+class SignConflict(signing.SignConflict):
+    pass
+
+
+class VerifyRejected(signing.VerifyRejected):
+    pass
+
+
+def sign_report(payload: dict[str, Any], actor: str = "dispatcher") -> dict[str, Any]:
+    """甲路径：同一事务落签章 + 码包 + 正文摘要 + 正式集合；缺套整笔回滚。"""
+    return signing.sign_formal(payload or {}, actor)
+
+
+def sign_intent(payload: dict[str, Any], actor: str = "dispatcher") -> dict[str, Any]:
+    """乙路径：签发意图进旁路账册，双写两轨影子签票，正式 reports 零改。"""
+    return signing.create_shadow_intent(payload or {}, actor)
+
+
+def promote_intent(ticket_no: str, actor: str = "dispatcher") -> dict[str, Any]:
+    """乙路径升正：齐套后走甲路径事务落正式三写，核验改读齐套集合。"""
+    return signing.promote_shadow(ticket_no, actor)
+
+
+def verify_code(code: str) -> dict[str, Any]:
+    """外发核码：读码包/摘要齐套集合；空包空摘要或不一致直接拒（抛 VerifyRejected）。"""
+    return signing.verify_code(code)
+
+
+def get_detail(item_id: int | None = None, report_no: str | None = None) -> dict[str, Any]:
+    """报告详情：返回联表齐套视图；正式态但缺套的详情同拒。"""
+    with connect() as conn:
+        if item_id is not None:
+            r = conn.execute("SELECT * FROM report_issue WHERE id=?", (item_id,)).fetchone()
+        else:
+            r = conn.execute("SELECT * FROM report_issue WHERE report_no=?", (report_no or "",)).fetchone()
+    if not r:
+        raise ValueError("报告不存在")
+    report = dict(r)
+    with connect() as conn:
+        comp = signing.completeness_for_report(conn, report["report_no"])
+    report["completeness"] = comp
+    report["complete"] = comp["complete"]
+    report["lamp"] = comp["lamp"]
+    report["deliverable"] = comp["deliverable"]
+    if comp["is_formal"] and not comp["complete"]:
+        raise ValueError("报告齐套不全，详情拒：" + "；".join(comp["reasons"]))
+    return report
+
+
+def reconcile() -> dict[str, Any]:
+    """码包与摘要跨表双写联查账实对账。"""
+    return signing.reconcile()
+
+
+def chain_board() -> dict[str, Any]:
+    return signing.chain_board()
+
+
+def archive_empty_signs(actor: str = "system") -> dict[str, Any]:
+    """空签沉只读归档（历史半修态正式空签 + 未齐套乙轨影子票）。"""
+    return signing.archive_empty_signs(actor)
+
+
+def signing_snapshot() -> dict[str, Any]:
+    return signing.signing_snapshot()
 
 
 def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:

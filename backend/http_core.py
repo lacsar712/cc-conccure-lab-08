@@ -6,6 +6,7 @@ import json
 from importlib import import_module
 from pathlib import Path
 import os
+from urllib.parse import unquote
 
 from auth import ensure_users, login, user_of
 from db import ensure_db
@@ -61,7 +62,10 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         for part in qs.split("&"):
             if "=" in part:
                 k, v = part.split("=", 1)
-                req.query[k] = v
+                # 适配层（如 Sanic）会把已解码的 args 经 urlencode 重建 query，
+                # 客户端也可能直接发送 percent-encoded 值；入口统一解码一次。
+                # 裸值（如直调 handle 传入的 CCR1|...）不含 % 转义，unquote 为恒等。
+                req.query[unquote(k)] = unquote(v)
 
     path_params = path_params or {}
 
@@ -128,6 +132,131 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         except PermissionError:
             return json_bytes({"error": "未登录"}, 401) + (None, None, None)
         return json_bytes(gate.board()) + (None, None, None)
+
+    # ------------------------------------------------------------
+    # conccure-08：报告签发齐套（甲路径事务签发 / 乙路径旁路双轨 / 外发核码 / 挂签灯 / 对账）
+    # ------------------------------------------------------------
+    def _j(data, status: int = 200):
+        st, b, ct = json_bytes(data, status)
+        return st, b, ct, None, None, None
+
+    def _err(e: Exception, conflict: bool = False):
+        from services.signing import SignConflict
+        status = 409 if (conflict or isinstance(e, SignConflict)) else 400
+        payload = {"error": str(e), "valid": False} if path.endswith("/verify") else {"error": str(e)}
+        return _j(payload, status)
+
+    def _require_writer():
+        try:
+            u = require_login(req)
+        except PermissionError:
+            return None, _j({"error": "未登录"}, 401)
+        if u.get("role") != "dispatcher":
+            return None, _j({"error": "只读账号不可写"}, 403)
+        return u, None
+
+    if path == "/api/reports/verify" and method == "GET":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _j({"error": "未登录", "valid": False}, 401)
+        from services import reports_svc
+        try:
+            return _j(reports_svc.verify_code(req.query.get("code") or req.query.get("qr") or req.query.get("report_no") or ""))
+        except ValueError as e:
+            return _err(e)
+
+    if path == "/api/reports/sign" and method == "POST":
+        u, denied = _require_writer()
+        if denied:
+            return denied
+        from services import reports_svc
+        try:
+            res = reports_svc.sign_report(body or {}, u["username"])
+        except ValueError as e:
+            return _err(e)
+        return _j({"ok": True, "item": res["report"], "badge": res["badge"],
+                   "verify_code": res["verify_code"], "sign_key": res["sign_key"],
+                   "seal": res["seal"], "pack": res["pack"], "summary": res["summary"]})
+
+    if path == "/api/reports/intent" and method == "POST":
+        u, denied = _require_writer()
+        if denied:
+            return denied
+        from services import reports_svc
+        try:
+            return _j(reports_svc.sign_intent(body or {}, u["username"]))
+        except ValueError as e:
+            return _err(e)
+
+    if path == "/api/reports/promote" and method == "POST":
+        u, denied = _require_writer()
+        if denied:
+            return denied
+        from services import reports_svc
+        try:
+            res = reports_svc.promote_intent((body or {}).get("ticket_no") or "", u["username"])
+        except ValueError as e:
+            return _err(e)
+        return _j({"ok": True, "item": res["report"], "badge": res["badge"],
+                   "verify_code": res["verify_code"], "ticket_no": res.get("ticket_no"),
+                   "seal": res["seal"], "pack": res["pack"], "summary": res["summary"]})
+
+    if path == "/api/reports/archive" and method == "POST":
+        u, denied = _require_writer()
+        if denied:
+            return denied
+        from services import reports_svc
+        try:
+            return _j(reports_svc.archive_empty_signs(u["username"]))
+        except ValueError as e:
+            return _err(e)
+
+    if path == "/api/reports/detail" and method == "GET":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _j({"error": "未登录"}, 401)
+        from services import reports_svc
+        try:
+            rid = req.query.get("id") or req.query.get("item_id")
+            item = reports_svc.get_detail(item_id=int(rid) if rid else None,
+                                          report_no=req.query.get("report_no") or "")
+        except (ValueError, TypeError) as e:
+            return _err(e)
+        return _j({"item": item})
+
+    if path == "/api/reports/reconcile" and method == "GET":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _j({"error": "未登录"}, 401)
+        from services import reports_svc
+        return _j(reports_svc.reconcile())
+
+    if path == "/api/reports/chain-board" and method == "GET":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _j({"error": "未登录"}, 401)
+        from services import reports_svc
+        return _j(reports_svc.chain_board())
+
+    if path == "/api/ages/hanging" and method == "GET":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _j({"error": "未登录"}, 401)
+        from services import ages_svc
+        return _j({"items": ages_svc.hanging_lamps(req.query.get("age_no") or "")})
+
+    if path == "/api/grades/assessment-map" and method == "GET":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _j({"error": "未登录"}, 401)
+        from services import grades_svc
+        return _j({"items": grades_svc.assessment_sign_map()})
 
     from services import API_MAP
     for slug, modname in API_MAP.items():

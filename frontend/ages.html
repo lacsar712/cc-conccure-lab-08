@@ -16,6 +16,14 @@
     </header>
     <div id="flash-bar" class="flash hidden"></div>
     <section class="card">
+      <div data-sign-strip></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>挂签灯（签章齐套同源判定 · 防无摘要假绿）</h2><button type="button" id="btn-lamp-refresh">刷新灯态</button></div>
+      <p class="muted-note">绿灯=该龄期正式签发的签章/码包/摘要齐套可外发；红灯=签章已亮但码包或摘要缺失（含半修只插签章）；灰灯=无正式挂签（甲路径缺套回滚后亦无挂签）。</p>
+      <div id="lamp-table"></div>
+    </section>
+    <section class="card">
       <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
@@ -48,7 +56,7 @@
       <div id="triage-hint" class="muted">加载中…</div>
     </section>
   </div>
-  <aside class="drawer"><span class="brand">试块养护台</span><a href="/casts.html">试块浇筑</a><a href="/demolds.html">拆模编号</a><a href="/pools.html">标养入池</a><a href="/fields.html">同条件养护</a><a href="/breaks.html">抗压破型</a><a href="/grades.html">强度评定</a><a href="/ages.html" class="active">龄期台账</a><a href="/reports.html">报告签发</a><button type="button" id="btn-logout">退出登录</button></aside>
+  <aside class="drawer"><span class="brand">试块养护台</span><a href="/casts.html">试块浇筑</a><a href="/demolds.html">拆模编号</a><a href="/pools.html">标养入池</a><a href="/fields.html">同条件养护</a><a href="/breaks.html">抗压破型</a><a href="/grades.html">强度评定</a><a href="/ages.html" class="active">龄期台账</a><a href="/reports.html">报告签发</a><a href="/verify.html">外发核验</a><button type="button" id="btn-logout">退出登录</button></aside>
   <script src="/static/js/common.js"></script>
   <script src="/static/js/pages/ages.js"></script>
 </body>

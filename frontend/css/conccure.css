@@ -32,3 +32,37 @@ body:not(.login-shell){display:grid;grid-template-columns:1fr 240px}
 .drawer a.active,.drawer a:hover{background:rgba(126,182,201,.15);color:var(--accent)}
 .brand{display:block;font-weight:700;color:var(--accent);margin-bottom:12px}
 
+/* conccure-08 签发齐套：签章徽 / 挂签灯 / 核验附页 */
+.sign-console{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start}
+.seal-badge{width:96px;height:96px;border-radius:50%;border:3px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-weight:800;font-size:15px;color:var(--muted);background:#00000033;transition:all .2s}
+.seal-badge .seal-sub{font-size:11px;font-weight:600;margin-top:4px}
+.seal-badge.lit{border-color:#5fd39a;color:#5fd39a;box-shadow:0 0 0 4px rgba(95,211,154,.15),0 0 22px rgba(95,211,154,.45);background:rgba(95,211,154,.08)}
+.seal-badge.red{border-color:#e06a5a;color:#ff8d7d;box-shadow:0 0 0 4px rgba(224,106,90,.12)}
+.seal-badge.off{border-style:dashed}
+.lamp{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);font-size:12px;white-space:nowrap}
+.lamp .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.lamp-green{border-color:#5fd39a;color:#5fd39a;background:rgba(95,211,154,.1)}
+.lamp-red{border-color:#e06a5a;color:#ff8d7d;background:rgba(224,106,90,.12)}
+.lamp-off{border-color:var(--line);color:var(--muted)}
+.lamp-shadow{border-color:var(--accent);color:var(--accent);background:rgba(126,182,201,.1)}
+.lamp-green .dot{animation:cu-pulse 1.6s infinite}
+@keyframes cu-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.sign-strip{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sign-strip .strip-title{font-weight:700;margin-right:4px}
+.qr-wrap{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-top:10px}
+.qr-matrix{display:grid;grid-template-columns:repeat(21,9px);grid-auto-rows:9px;gap:0;background:#fff;padding:6px;border-radius:8px;line-height:0}
+.qr-matrix i{width:9px;height:9px;background:#fff}
+.qr-matrix i.on{background:#16202a}
+.qr-code-text{word-break:break-all;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--accent)}
+.verify-result{border-radius:12px;padding:16px;margin-top:12px;border:1px solid var(--line)}
+.verify-result.ok{border-color:#5fd39a;background:rgba(95,211,154,.08)}
+.verify-result.err{border-color:#e06a5a;background:rgba(224,106,90,.1)}
+.verify-state{font-size:22px;font-weight:800;margin:0 0 8px}
+.verify-state.ok{color:#5fd39a}.verify-state.err{color:#ff8d7d}
+.verify-summary{background:#00000033;border-radius:8px;padding:10px;margin:8px 0;white-space:pre-wrap;line-height:1.6}
+.detail-box{white-space:pre-wrap;word-break:break-all}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.row-actions button{padding:4px 10px;font-size:12px;border-radius:6px}
+.muted-note{font-size:12px;line-height:1.6}
+@media (max-width:760px){.sign-console{grid-template-columns:1fr}.seal-badge{margin:0 auto}}
+

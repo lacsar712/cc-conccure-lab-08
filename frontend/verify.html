@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>混凝土试块养护台 · 外发核验</title>
+  <link rel="stylesheet" href="/static/css/conccure.css" />
+</head>
+<body>
+  <div class="page-main">
+    <header>
+      <h1>外发核验附页</h1>
+      <p class="muted">外发员核码：读取二维码包与正文摘要齐套集合；空包空摘要或摘要对不上，核验接口直接拒。</p>
+      <p id="session-banner" class="muted">加载会话…</p>
+    </header>
+    <div id="flash-bar" class="flash hidden"></div>
+
+    <section class="card">
+      <div data-sign-strip></div>
+    </section>
+
+    <section class="card">
+      <h2>核码</h2>
+      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <label style="flex:1;min-width:260px">核验码 / 码包号 / 报告号
+          <input id="verify-code" name="code" type="text" placeholder="CCR1|QRP-...|... 或 REPO-xxxx" />
+        </label>
+        <button type="button" id="btn-verify">核验</button>
+        <button type="button" id="btn-clear" style="background:#5a6670">清空</button>
+      </div>
+      <div id="verify-result"></div>
+    </section>
+
+    <section class="card">
+      <h2>核验规则（同源齐套）</h2>
+      <ul class="muted-note" style="line-height:1.9">
+        <li>签发落账必须在同一事务内落下签章、生成码包、写入正文摘要；缺码包或缺摘要，签章不进正式集合。</li>
+        <li>核验按码包内摘要值与正文摘要 digest 对账，一致才放行；不一致或缺失直接拒。</li>
+        <li>乙路径影子签票未升正前正式 reports 零改，核验读空；空签沉只读归档。</li>
+        <li>同一评定双签发只一路落正式集合（sign_key 唯一兜底）。</li>
+      </ul>
+    </section>
+  </div>
+  <aside class="drawer"><span class="brand">试块养护台</span><a href="/casts.html">试块浇筑</a><a href="/demolds.html">拆模编号</a><a href="/pools.html">标养入池</a><a href="/fields.html">同条件养护</a><a href="/breaks.html">抗压破型</a><a href="/grades.html">强度评定</a><a href="/ages.html">龄期台账</a><a href="/reports.html">报告签发</a><a href="/verify.html" class="active">外发核验</a><button type="button" id="btn-logout">退出登录</button></aside>
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/pages/verify.js"></script>
+</body>
+</html>

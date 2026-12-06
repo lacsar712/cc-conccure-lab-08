@@ -15,25 +15,54 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+
     <section class="card">
-      <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div data-sign-strip></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>签发台（签章 / 码包 / 正文摘要 同一事务落账）</h2></div>
+      <div class="sign-console" style="margin-top:12px">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+          <div id="seal-badge" class="seal-badge off">签章未亮<span class="seal-sub">码包·摘要未齐</span></div>
+          <div id="sign-lamp"></div>
+          <p class="muted-note" style="text-align:center;max-width:150px">码包与摘要未齐则徽不亮；禁止先亮签章再补码包。</p>
+        </div>
+        <form id="sign-form" class="grid-form" data-write-only style="align-content:start">
+          <label>报告号 report_no<input name="report_no" id="sign-report-no" type="text" required placeholder="REPO-xxxx" /></label>
+          <label>龄期号 age_no<input name="age_no" id="sign-age-no" type="text" required list="age-options" placeholder="AGE-xxxx" />
+            <datalist id="age-options"></datalist>
+          </label>
+          <label>文档编码 doc_code<input name="doc_code" type="text" required placeholder="DOC-xxxx" /></label>
+          <label>评定键 grade_no（可选，默认取龄期挂接评定）<input name="grade_no" type="text" placeholder="GRAD-xxxx" /></label>
+          <label style="grid-column:1/-1">正文摘要 summary_text（留空则按主链事实自动生成）
+            <textarea name="summary_text" rows="2" style="padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#00000022;color:var(--text)"></textarea>
+          </label>
+          <label>备注 note<input name="note" type="text" /></label>
+          <div style="grid-column:1/-1;display:flex;gap:10px;align-items:center">
+            <button type="submit" id="btn-sign" data-write-only>点签发 · 同事务落签章/码包/摘要</button>
+            <button type="button" id="btn-archive" data-write-only style="background:#8a5a4a">空签沉归档</button>
+          </div>
+        </form>
+      </div>
+      <div id="sign-result" class="verify-result ok hidden"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>签发列表（齐套灯 / 同拒状态）</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
     </section>
+
     <section class="card">
-      <h2>本工序写入</h2>
-      <form id="action-form" class="grid-form" data-write-only>
-        <label>report_no<input name="report_no" type="text" required /></label>
-        <label>age_no<input name="age_no" type="text" required /></label>
-        <label>doc_code<input name="doc_code" type="text" required /></label>
-        <label>status<input name="status" type="text" required /></label>
-        <label>note<input name="note" type="text" /></label>
-        <button type="submit" data-write-only>提交写入</button>
-      </form>
+      <h2>报告详情（缺码包/缺摘要同拒）</h2>
+      <pre id="detail-box" class="mono detail-box">点击列表中的「详情」查看联表齐套视图。</pre>
     </section>
+
     <section class="card">
       <h2>工序汇总</h2>
       <pre id="summary-box" class="mono"></pre>
     </section>
+
     <section class="card">
       <h2>联读</h2>
       <div class="row">
@@ -43,12 +72,13 @@
       <pre id="cross-out" class="mono"></pre>
       <div id="readiness-box" class="muted" style="margin-top:10px"></div>
     </section>
+
     <section class="card">
       <h2>阻断队列（只读）</h2>
       <div id="triage-hint" class="muted">加载中…</div>
     </section>
   </div>
-  <aside class="drawer"><span class="brand">试块养护台</span><a href="/casts.html">试块浇筑</a><a href="/demolds.html">拆模编号</a><a href="/pools.html">标养入池</a><a href="/fields.html">同条件养护</a><a href="/breaks.html">抗压破型</a><a href="/grades.html">强度评定</a><a href="/ages.html">龄期台账</a><a href="/reports.html" class="active">报告签发</a><button type="button" id="btn-logout">退出登录</button></aside>
+  <aside class="drawer"><span class="brand">试块养护台</span><a href="/casts.html">试块浇筑</a><a href="/demolds.html">拆模编号</a><a href="/pools.html">标养入池</a><a href="/fields.html">同条件养护</a><a href="/breaks.html">抗压破型</a><a href="/grades.html">强度评定</a><a href="/ages.html">龄期台账</a><a href="/reports.html" class="active">报告签发</a><a href="/verify.html">外发核验</a><button type="button" id="btn-logout">退出登录</button></aside>
   <script src="/static/js/common.js"></script>
   <script src="/static/js/pages/reports.js"></script>
 </body>

@@ -19,6 +19,77 @@ def get_item(item_id: int) -> dict[str, Any] | None:
     return dict(r) if r else None
 
 
+def hanging_lamps(age_no: str = "") -> list[dict[str, Any]]:
+    """龄期台账挂签灯（失败测乙钉死点）。
+
+    灯态只认签章+码包+摘要齐套集合，绝不只看 report_issue.status：
+    - green：该龄期挂着的正式签发齐套，可外发；
+    - red  ：已有正式签章/已签发态但码包或摘要缺失（无摘要签、半修只插签章）→ 假绿拦截；
+    - off  ：该龄期无正式挂签（甲路径缺套回滚后同样无挂签）。
+    乙轨影子意图只计 shadow_pending，永远不点亮可外发绿灯。
+    """
+    from services import signing
+
+    wanted = str(age_no or "").strip()
+    with connect() as conn:
+        ages = conn.execute(
+            "SELECT * FROM age_ledger" + (" WHERE age_no=?" if wanted else "") + " ORDER BY id DESC LIMIT 200",
+            (wanted,) if wanted else (),
+        ).fetchall()
+        lamps: list[dict[str, Any]] = []
+        for a in ages:
+            an = a["age_no"]
+            reports = conn.execute(
+                "SELECT report_no FROM report_issue WHERE age_no=? ORDER BY id DESC", (an,)
+            ).fetchall()
+            comps = [signing.completeness_for_report(conn, r["report_no"]) for r in reports]
+            formal = [c for c in comps if c.get("is_formal")]
+            shadow = conn.execute(
+                "SELECT COUNT(DISTINCT ticket_no) AS c FROM sign_shadow_ledger"
+                " WHERE age_no=? AND status IN ('意图待升正','影子签票','待升正')", (an,)
+            ).fetchone()["c"]
+            if formal and all(c["complete"] for c in formal):
+                lamp, deliverable = signing.LAMP_GREEN, True
+                reasons: list[str] = []
+                hanging = True
+                pack_ready = all(c["pack_ready"] for c in formal)
+                summary_ready = all(c["summary_ready"] for c in formal)
+                seal_ready = all(c["seal_ready"] for c in formal)
+            elif formal:
+                lamp, deliverable = signing.LAMP_RED, False
+                hanging = True
+                reasons = sorted({r for c in formal for r in c["reasons"]})
+                pack_ready = any(c["pack_ready"] for c in formal) and all(c["pack_ready"] for c in formal)
+                summary_ready = all(c["summary_ready"] for c in formal)
+                seal_ready = all(c["seal_ready"] for c in formal)
+            else:
+                lamp, deliverable = signing.LAMP_OFF, False
+                hanging = False
+                reasons = ["龄期台账无正式挂签"] + (["仅有乙轨影子签票，未升正"] if shadow else [])
+                pack_ready = summary_ready = seal_ready = False
+            lamps.append({
+                "age_no": an,
+                "grade_no": a["grade_no"],
+                "days": a["days"],
+                "age_status": a["status"],
+                "hanging": hanging,
+                "lamp": lamp,
+                "deliverable": deliverable,
+                "pack_ready": pack_ready,
+                "summary_ready": summary_ready,
+                "seal_ready": seal_ready,
+                "shadow_pending": shadow,
+                "report_nos": [c["report_no"] for c in comps],
+                "reasons": reasons,
+            })
+    return lamps
+
+
+def age_lamp(age_no: str) -> dict[str, Any] | None:
+    rows = hanging_lamps(age_no)
+    return rows[0] if rows else None
+
+
 def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data = dict(payload or {})
     data.setdefault("status", '待记')
